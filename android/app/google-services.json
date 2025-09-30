@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "460963259937",
+    "project_id": "investinsight-69751",
+    "storage_bucket": "investinsight-69751.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:460963259937:android:f7375dad6a001f0bc1e560",
+        "android_client_info": {
+          "package_name": "com.securewallet.pro.secure_wallet_pro_frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBHC_6tNOgDcC5oxHo9B581JlSMkBvEfzI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
