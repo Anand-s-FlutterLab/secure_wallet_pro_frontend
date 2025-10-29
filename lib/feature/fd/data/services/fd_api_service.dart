@@ -305,6 +305,100 @@ class FDApiService {
     }
   }
 
+  /// Update FD with Files
+  Future<FDModel> updateFDWithFiles({
+    required String id,
+    String? investmentName,
+    String? bankName,
+    String? branchName,
+    String? ifscCode,
+    String? fdNumber,
+    String? certificateNumber,
+    double? principalAmount,
+    double? interestRate,
+    int? tenureMonths,
+    String? fdType,
+    String? purchaseDate,
+    double? maturityAmount,
+    String? nomineeName,
+    String? nomineeRelationship,
+    bool? autoRenewal,
+    String? specialInstructions,
+    List<MultipartFile>? files,
+  }) async {
+    try {
+      await _analytics.logEvent(
+        name: 'api_call_attempt',
+        parameters: {
+          'endpoint': 'update_fd_with_files',
+          'method': 'PUT',
+          'fd_id': id,
+          'has_files': files != null && files.isNotEmpty,
+        },
+      );
+
+      final formData = FormData.fromMap({
+        if (investmentName != null) 'investmentName': investmentName,
+        if (bankName != null) 'bankName': bankName,
+        if (branchName != null) 'branchName': branchName,
+        if (ifscCode != null) 'ifscCode': ifscCode,
+        if (fdNumber != null) 'fdNumber': fdNumber,
+        if (certificateNumber != null) 'certificateNumber': certificateNumber,
+        if (principalAmount != null) 'principalAmount': principalAmount,
+        if (interestRate != null) 'interestRate': interestRate,
+        if (tenureMonths != null) 'tenureMonths': tenureMonths,
+        if (fdType != null) 'fdType': fdType,
+        if (purchaseDate != null) 'purchaseDate': purchaseDate,
+        if (maturityAmount != null) 'maturityAmount': maturityAmount,
+        if (nomineeName != null) 'nomineeName': nomineeName,
+        if (nomineeRelationship != null) 'nomineeRelationship': nomineeRelationship,
+        if (autoRenewal != null) 'autoRenewal': autoRenewal,
+        if (specialInstructions != null) 'specialInstructions': specialInstructions,
+        if (files != null && files.isNotEmpty) 'files': files,
+      });
+
+      final response = await _dio.put(
+        ApiEndpoints.fdByIdWithFiles(id),
+        data: formData,
+        options: Options(
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        await _analytics.logEvent(
+          name: 'api_call_success',
+          parameters: {
+            'endpoint': 'update_fd_with_files',
+            'status_code': response.statusCode,
+          },
+        );
+        
+        final data = response.data['data'] as Map<String, dynamic>;
+        return FDModel.fromJson(data);
+      } else {
+        throw Exception('Failed to update FD: ${response.statusMessage}');
+      }
+    } on DioException catch (e) {
+      await _crashlytics.recordApiError(
+        endpoint: ApiEndpoints.fdByIdWithFiles(id),
+        statusCode: e.response?.statusCode ?? 0,
+        error: e,
+        stackTrace: e.stackTrace,
+      );
+      throw _handleDioException(e);
+    } catch (e, stackTrace) {
+      await _crashlytics.recordError(
+        exception: e,
+        stackTrace: stackTrace,
+        reason: 'Unexpected error in updateFDWithFiles API call',
+      );
+      throw Exception('An unexpected error occurred: ${e.toString()}');
+    }
+  }
+
   /// Delete FD
   Future<void> deleteFD(String id) async {
     try {

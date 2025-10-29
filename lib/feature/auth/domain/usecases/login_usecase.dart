@@ -57,7 +57,9 @@ class LoginUseCase {
         firebaseToken: firebaseToken,
       );
 
-      return await _authRepository.login(request);
+      final loginResponse = await _authRepository.login(request);
+      
+      return loginResponse;
     } catch (e) {
       return LoginResponse(
         success: false,

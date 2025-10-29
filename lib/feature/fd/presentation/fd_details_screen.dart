@@ -3,7 +3,8 @@ import 'package:intl/intl.dart';
 import '../data/services/fd_api_service.dart';
 import '../domain/models/fd_model.dart';
 import '../../../shared/widgets/custom_buttons.dart';
-import 'document_viewer_screen.dart';
+import '../../../shared/widgets/documents_section_widget.dart';
+import '../../../shared/models/document_model_extensions.dart';
 import 'create_fd_screen.dart';
 
 class FDDetailsScreen extends StatefulWidget {
@@ -408,16 +409,15 @@ class _FDDetailsScreenState extends State<FDDetailsScreen>
             ),
 
           // Documents
-          if (fd.documents != null && fd.documents!.isNotEmpty)
-            FadeTransition(
-              opacity: Tween<double>(begin: 0, end: 1).animate(
-                CurvedAnimation(
-                  parent: _animationController,
-                  curve: const Interval(0.7, 1.0, curve: Curves.easeOut),
-                ),
+          FadeTransition(
+            opacity: Tween<double>(begin: 0, end: 1).animate(
+              CurvedAnimation(
+                parent: _animationController,
+                curve: const Interval(0.7, 1.0, curve: Curves.easeOut),
               ),
-              child: _buildDocumentsSection(fd.documents!, theme, colorScheme),
             ),
+            child: _buildDocumentsSection(fd.documents ?? [], theme, colorScheme),
+          ),
 
           // Special Instructions
           if (fd.specialInstructions != null)
@@ -655,88 +655,8 @@ class _FDDetailsScreenState extends State<FDDetailsScreen>
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
-    return _buildSectionCard(
-      'Documents',
-      Icons.description,
-      [
-        ...documents
-            .map((doc) => _buildDocumentCard(doc, theme, colorScheme))
-            .toList(),
-      ],
-      theme,
-      colorScheme,
-    );
-  }
-
-  Widget _buildDocumentCard(
-    FDDocument doc,
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => DocumentViewerScreen(document: doc),
-          ),
-        );
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colorScheme.outline.withValues(alpha: 0.2)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                _getFileIcon(doc.mimeType),
-                color: colorScheme.onPrimaryContainer,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    doc.originalFilename,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    doc.getFormattedFileSize(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              color: colorScheme.onSurface.withValues(alpha: 0.4),
-              size: 20,
-            ),
-          ],
-        ),
-      ),
+    return DocumentsSectionWidget(
+      documents: documents.toDocumentModelList(),
     );
   }
 
@@ -792,14 +712,4 @@ class _FDDetailsScreenState extends State<FDDetailsScreen>
     }
   }
 
-  IconData _getFileIcon(String mimeType) {
-    if (mimeType.startsWith('image/')) {
-      return Icons.image;
-    } else if (mimeType.contains('pdf')) {
-      return Icons.picture_as_pdf;
-    } else if (mimeType.contains('document') || mimeType.contains('word')) {
-      return Icons.description;
-    }
-    return Icons.insert_drive_file;
-  }
 }

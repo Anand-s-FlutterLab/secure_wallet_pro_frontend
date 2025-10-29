@@ -11,7 +11,11 @@ class AuthApiService {
 
   /// Verify 2FA code
   /// The AuthInterceptor will automatically add the Firebase ID token to the request
-  Future<Map<String, dynamic>> verify2FA(String code) async {
+  Future<Map<String, dynamic>> verify2FA(
+    String code,
+    String deviceId,
+    Map<String, String> deviceInfo,
+  ) async {
     try {
       // Log API call attempt
       await _analytics.logEvent(
@@ -26,6 +30,8 @@ class AuthApiService {
         ApiEndpoints.verify2FA,
         data: {
           'code': code,
+          'deviceId': deviceId,
+          'deviceInfo': deviceInfo,
         },
       );
 
@@ -148,6 +154,35 @@ class AuthApiService {
         return response.data as Map<String, dynamic>;
       } else {
         throw Exception('Failed to verify OTP: ${response.statusMessage}');
+      }
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      throw Exception('An unexpected error occurred: ${e.toString()}');
+    }
+  }
+
+  /// Register HMAC secret with backend
+  /// This should be called after successful TOTP verification
+  Future<Map<String, dynamic>> registerHmacSecret({
+    required String userId,
+    required String deviceId,
+    required String encryptedSecret,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiEndpoints.registerHmacSecret,
+        data: {
+          'userId': userId,
+          'deviceId': deviceId,
+          'encryptedSecret': encryptedSecret,
+        },
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return response.data as Map<String, dynamic>;
+      } else {
+        throw Exception('Failed to register HMAC secret: ${response.statusMessage}');
       }
     } on DioException catch (e) {
       throw _handleDioException(e);

@@ -6,6 +6,9 @@ import 'package:pinput/pinput.dart';
 import '../../../core/constants/analytics_constants.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/providers/analytics_provider.dart';
+import '../../../core/services/security_manager.dart';
+import '../../../core/services/device_id_service.dart';
+import '../../../feature/auth/data/services/firebase_auth_service.dart';
 import '../../../route/route_names.dart';
 import '../../../shared/widgets/custom_buttons.dart';
 import '../data/services/auth_api_service.dart';
@@ -20,6 +23,9 @@ class VerificationScreen extends ConsumerStatefulWidget {
 class _VerificationScreenState extends ConsumerState<VerificationScreen> {
   final TextEditingController _pinController = TextEditingController();
   final AuthApiService _authApiService = AuthApiService();
+  final SecurityManager _securityManager = SecurityManager.instance;
+  final DeviceIdService _deviceIdService = DeviceIdService.instance;
+  final FirebaseAuthService _firebaseAuthService = FirebaseAuthService();
   bool _isLoading = false;
   String? _errorMessage;
   String _enteredPin = '';
@@ -68,7 +74,40 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
     });
 
     try {
-      await _authApiService.verify2FA(_enteredPin);
+      final deviceId = await _deviceIdService.getDeviceId();
+      final deviceInfo = await _deviceIdService.getDeviceInfo();
+      
+      final response = await _authApiService.verify2FA(_enteredPin, deviceId, deviceInfo);
+      
+      final userId = _firebaseAuthService.getCurrentUser()?.uid;
+      if (userId == null) {
+        throw Exception('No user ID found after 2FA verification');
+      }
+      
+      String? secretKey;
+      
+      final data = response['data'] as Map<String, dynamic>?;
+      if (data != null && data.containsKey('hmacSecret') && data['hmacSecret'] != null) {
+        secretKey = data['hmacSecret'] as String;
+        await _securityManager.storeSecretKey(userId, deviceId, secretKey);
+      } else {
+        secretKey = await _securityManager.getSecretKey(userId, deviceId);
+        
+        if (secretKey == null) {
+          final newSecretKey = await _securityManager.generateSecretKey();
+          await _securityManager.storeSecretKey(userId, deviceId, newSecretKey);
+          secretKey = newSecretKey;
+          
+          try {
+            await _authApiService.registerHmacSecret(
+              userId: userId,
+              deviceId: deviceId,
+              encryptedSecret: newSecretKey,
+            );
+          } catch (e) {
+          }
+        }
+      }
       
       // Track successful 2FA verification
       analytics.logEventSafely(

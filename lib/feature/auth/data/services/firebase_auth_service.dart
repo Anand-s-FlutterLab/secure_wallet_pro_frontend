@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../../core/services/security_manager.dart';
 
 class FirebaseAuthService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -45,7 +46,12 @@ class FirebaseAuthService {
   /// Sign out from Firebase
   Future<void> signOut() async {
     try {
+      final currentUser = _firebaseAuth.currentUser;
       await _firebaseAuth.signOut();
+      
+      if (currentUser != null) {
+        await SecurityManager.instance.clearAllSecrets();
+      }
     } catch (e) {
       throw Exception('Failed to sign out: ${e.toString()}');
     }

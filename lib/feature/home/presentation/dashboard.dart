@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:secure_wallet_pro_frontend/shared/widgets/custom_buttons.dart';
 import '../../../shared/widgets/charts/common_pie_chart.dart';
 import '../../fd/presentation/fd_dashboard_screen.dart';
+import '../../rd/presentation/rd_dashboard_screen.dart';
 import 'dart:math' as math;
 
 class DashboardScreen extends StatefulWidget {
@@ -567,12 +568,23 @@ Widget _buildInvestmentContainerWithInvestment(
   return RepaintBoundary(
     child: GestureDetector(
       onTap: () {
+        if (context == null) return;
+        
         // Navigate to FD Dashboard if Fixed Deposits is tapped
-        if (title == 'Fixed Deposits' && context != null) {
+        if (title == 'Fixed Deposits') {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (context) => const FDDashboardScreen(),
+            ),
+          );
+        }
+        // Navigate to RD Dashboard if Recurring Deposits is tapped
+        else if (title == 'Recurring Deposits') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const RDDashboardScreen(),
             ),
           );
         }

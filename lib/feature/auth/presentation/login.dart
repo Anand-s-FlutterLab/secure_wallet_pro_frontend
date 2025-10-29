@@ -47,9 +47,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _handleLogin() async {
     if (kDebugMode) {
-      // final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      // log(token!);
-      context.goNamed(RouteNames.dashboard);
+      try {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+        
+        final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+        log('Debug login successful, token: ${token?.substring(0, 20)}...');
+        
+        context.goNamed(RouteNames.dashboard);
+      } catch (e) {
+        _showErrorSnackBar('Debug login failed: $e');
+      }
       return;
     }
     if (_loginFormKey.currentState!.validate()) {
@@ -137,6 +147,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     labelText: "Password",
                     controller: _passwordController,
                     focusNode: _passwordFocusNode,
+                    isPassword: true,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'Please enter your password';

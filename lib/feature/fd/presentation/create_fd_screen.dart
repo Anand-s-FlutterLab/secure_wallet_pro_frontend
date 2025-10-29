@@ -473,32 +473,76 @@ class _CreateFDScreenState extends State<CreateFDScreen>
   }
 
   Future<void> _updateFD() async {
-    final updateData = {
-      'investmentName': _investmentNameController.text,
-      'bankName': _bankNameController.text,
-      'branchName': _branchNameController.text,
-      'ifscCode': _ifscCodeController.text,
-      'fdNumber': _fdNumberController.text,
-      'certificateNumber': _certificateNumberController.text,
-      'principalAmount': double.parse(_principalAmountController.text),
-      'interestRate': double.parse(_interestRateController.text),
-      'tenureMonths': int.parse(_tenureMonthsController.text),
-      'fdType': _selectedFDType,
-      'purchaseDate': DateFormat('yyyy-MM-dd').format(_purchaseDate!),
-      'maturityAmount': double.parse(_maturityAmountController.text),
-      'nomineeName': _nomineeNameController.text,
-      // Optional: nomineeRelationship
-      'nomineeRelationship': _nomineeRelationshipController.text.isNotEmpty
-          ? _nomineeRelationshipController.text
-          : null,
-      'autoRenewal': _autoRenewal,
-      // Optional: specialInstructions
-      'specialInstructions': _specialInstructionsController.text.isNotEmpty
-          ? _specialInstructionsController.text
-          : null,
-    };
+    if (_selectedFiles.isNotEmpty) {
+      List<MultipartFile>? multipartFiles = [];
+      for (var file in _selectedFiles) {
+        if (file.bytes != null) {
+          multipartFiles.add(
+            MultipartFile.fromBytes(
+              file.bytes!,
+              filename: file.name,
+            ),
+          );
+        } else if (file.path != null) {
+          multipartFiles.add(
+            await MultipartFile.fromFile(
+              file.path!,
+              filename: file.name,
+            ),
+          );
+        }
+      }
 
-    await _fdApiService.updateFD(widget.existingFD!.id, updateData);
+      await _fdApiService.updateFDWithFiles(
+        id: widget.existingFD!.id,
+        investmentName: _investmentNameController.text,
+        bankName: _bankNameController.text,
+        branchName: _branchNameController.text,
+        ifscCode: _ifscCodeController.text,
+        fdNumber: _fdNumberController.text,
+        certificateNumber: _certificateNumberController.text,
+        principalAmount: double.parse(_principalAmountController.text),
+        interestRate: double.parse(_interestRateController.text),
+        tenureMonths: int.parse(_tenureMonthsController.text),
+        fdType: _selectedFDType,
+        purchaseDate: DateFormat('yyyy-MM-dd').format(_purchaseDate!),
+        maturityAmount: double.parse(_maturityAmountController.text),
+        nomineeName: _nomineeNameController.text,
+        nomineeRelationship: _nomineeRelationshipController.text.isNotEmpty
+            ? _nomineeRelationshipController.text
+            : null,
+        autoRenewal: _autoRenewal,
+        specialInstructions: _specialInstructionsController.text.isNotEmpty
+            ? _specialInstructionsController.text
+            : null,
+        files: multipartFiles.isNotEmpty ? multipartFiles : null,
+      );
+    } else {
+      final updateData = {
+        'investmentName': _investmentNameController.text,
+        'bankName': _bankNameController.text,
+        'branchName': _branchNameController.text,
+        'ifscCode': _ifscCodeController.text,
+        'fdNumber': _fdNumberController.text,
+        'certificateNumber': _certificateNumberController.text,
+        'principalAmount': double.parse(_principalAmountController.text),
+        'interestRate': double.parse(_interestRateController.text),
+        'tenureMonths': int.parse(_tenureMonthsController.text),
+        'fdType': _selectedFDType,
+        'purchaseDate': DateFormat('yyyy-MM-dd').format(_purchaseDate!),
+        'maturityAmount': double.parse(_maturityAmountController.text),
+        'nomineeName': _nomineeNameController.text,
+        'nomineeRelationship': _nomineeRelationshipController.text.isNotEmpty
+            ? _nomineeRelationshipController.text
+            : null,
+        'autoRenewal': _autoRenewal,
+        'specialInstructions': _specialInstructionsController.text.isNotEmpty
+            ? _specialInstructionsController.text
+            : null,
+      };
+
+      await _fdApiService.updateFD(widget.existingFD!.id, updateData);
+    }
   }
 
   Future<void> _createNewFD() async {
