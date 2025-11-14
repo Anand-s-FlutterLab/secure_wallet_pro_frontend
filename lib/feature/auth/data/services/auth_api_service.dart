@@ -163,30 +163,61 @@ class AuthApiService {
   }
 
   /// Register HMAC secret with backend
-  /// This should be called after successful TOTP verification
+  /// Server generates the HMAC secret and returns it (single source of truth)
+  /// Client NEVER generates keys - always receives from server
   Future<Map<String, dynamic>> registerHmacSecret({
     required String userId,
     required String deviceId,
-    required String encryptedSecret,
+    required Map<String, String> deviceInfo,
   }) async {
     try {
+      // Log API call attempt
+      await _analytics.logEvent(
+        name: 'api_call_attempt',
+        parameters: {
+          'endpoint': 'register_hmac_secret',
+          'method': 'POST',
+        },
+      );
+
       final response = await _dio.post(
         ApiEndpoints.registerHmacSecret,
         data: {
           'userId': userId,
           'deviceId': deviceId,
-          'encryptedSecret': encryptedSecret,
+          'deviceInfo': deviceInfo,  // Added deviceInfo, removed encryptedSecret
         },
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        // Log successful API call
+        await _analytics.logEvent(
+          name: 'api_call_success',
+          parameters: {
+            'endpoint': 'register_hmac_secret',
+            'status_code': response.statusCode,
+          },
+        );
         return response.data as Map<String, dynamic>;
       } else {
         throw Exception('Failed to register HMAC secret: ${response.statusMessage}');
       }
     } on DioException catch (e) {
+      // Report API error to Crashlytics
+      await _crashlytics.recordApiError(
+        endpoint: ApiEndpoints.registerHmacSecret,
+        statusCode: e.response?.statusCode ?? 0,
+        error: e,
+        stackTrace: e.stackTrace,
+      );
       throw _handleDioException(e);
-    } catch (e) {
+    } catch (e, stackTrace) {
+      // Report unexpected error to Crashlytics
+      await _crashlytics.recordError(
+        exception: e,
+        stackTrace: stackTrace,
+        reason: 'Unexpected error in registerHmacSecret API call',
+      );
       throw Exception('An unexpected error occurred: ${e.toString()}');
     }
   }

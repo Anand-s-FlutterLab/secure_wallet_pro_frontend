@@ -61,6 +61,9 @@ class RDApiService {
     int offset = 0,
     String sortBy = 'created_at',
     String sortOrder = 'DESC',
+    String? bankName,
+    int? tenureMonths,
+    int? maturityMonth,
   }) async {
     try {
       await _analytics.logEvent(
@@ -79,6 +82,9 @@ class RDApiService {
         offset: offset,
         sortBy: sortBy,
         sortOrder: sortOrder,
+        bankName: bankName,
+        tenureMonths: tenureMonths,
+        maturityMonth: maturityMonth,
       );
 
       final response = await _dio.get(endpoint);

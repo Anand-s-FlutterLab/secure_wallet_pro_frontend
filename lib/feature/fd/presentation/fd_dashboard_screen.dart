@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../data/services/fd_api_service.dart';
 import '../domain/models/fd_model.dart';
 import '../domain/models/fd_summary_model.dart';
 import 'create_fd_screen.dart';
 import 'fd_details_screen.dart';
 import '../../../shared/widgets/custom_buttons.dart';
+import 'widgets/fd_maturity_trend_chart.dart';
+import 'widgets/fd_interest_growth_chart.dart';
+import 'widgets/maturity_indicator_badge.dart';
 
 class FDDashboardScreen extends StatefulWidget {
   const FDDashboardScreen({super.key});
@@ -38,6 +42,9 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
 
   // Animation
   late AnimationController _animationController;
+  
+  // Chart visibility
+  bool _showCharts = true;
 
   @override
   bool get wantKeepAlive => true;
@@ -202,6 +209,7 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
             : _buildContent(theme, colorScheme),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'create',
         onPressed: () async {
           final result = await Navigator.push(
             context,
@@ -235,6 +243,10 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
             _buildSummarySkeletonLoader(colorScheme)
           else if (_summary != null)
             _buildSummaryCards(theme, colorScheme),
+
+          // Charts Section
+          if (_showCharts && _fdList.isNotEmpty && !_isLoadingList)
+            _buildChartsSection(theme, colorScheme),
 
           // Status Filter
           _buildStatusFilter(theme, colorScheme),
@@ -279,32 +291,30 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
 
   Widget _buildSummaryCards(ThemeData theme, ColorScheme colorScheme) {
     final summary = _summary!;
-    final currencyFormatter = NumberFormat.currency(
-      symbol: '₹',
-      decimalDigits: 0,
-    );
+    final currencyFormatter = CurrencyFormatter.currency(decimalDigits: 0);
 
     return Column(
       spacing: 12,
       children: [
-        // Total Investment Card
+        // Total Investment Card - Enhanced with Financial-Grade Colors
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                colorScheme.primaryContainer,
-                colorScheme.secondaryContainer,
+                const Color(0xFF1E3A5F), // Deep financial blue
+                const Color(0xFF2E5984), // Medium blue
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: colorScheme.shadow.withValues(alpha: 0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: const Color(0xFF1E3A5F).withValues(alpha: 0.3),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+                spreadRadius: 0,
               ),
             ],
           ),
@@ -320,29 +330,35 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
                       Text(
                         'Total Investment',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onPrimaryContainer,
+                          color: Colors.white.withValues(alpha: 0.9),
                           fontWeight: FontWeight.w500,
+                          letterSpacing: 0.5,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         currencyFormatter.format(summary.totalActiveAmount),
                         style: theme.textTheme.headlineMedium?.copyWith(
-                          color: colorScheme.onPrimaryContainer,
+                          color: Colors.white,
                           fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
                         ),
                       ),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.3),
+                        width: 2,
+                      ),
                     ),
                     child: Icon(
-                      Icons.account_balance,
-                      color: colorScheme.primary,
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white,
                       size: 32,
                     ),
                   ),
@@ -351,13 +367,58 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Icon(Icons.trending_up, color: Colors.green, size: 18),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Expected Returns: ${currencyFormatter.format(summary.expectedReturns)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.green,
-                      fontWeight: FontWeight.w500,
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.trending_up_rounded, color: Colors.greenAccent, size: 20),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Returns: ${currencyFormatter.format(summary.expectedReturns)}',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.percent, color: Colors.blueAccent, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${summary.getReturnPercentage().toStringAsFixed(1)}%',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -366,7 +427,7 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
           ),
         ),
 
-        // Stats Grid
+        // Stats Grid - Enhanced with more information
         Row(
           children: [
             Expanded(
@@ -386,6 +447,32 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
                 '${summary.averageInterestRate.toStringAsFixed(2)}%',
                 Icons.percent,
                 colorScheme.primary,
+                theme,
+                colorScheme,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildStatCard(
+                'Total FDs',
+                summary.totalFDs.toString(),
+                Icons.account_balance_wallet,
+                colorScheme.secondary,
+                theme,
+                colorScheme,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildStatCard(
+                'Maturity Value',
+                currencyFormatter.format(summary.totalExpectedMaturity),
+                Icons.trending_up,
+                Colors.blue,
                 theme,
                 colorScheme,
               ),
@@ -487,12 +574,8 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
   }
 
   Widget _buildFDCard(FDModel fd, ThemeData theme, ColorScheme colorScheme) {
-    final currencyFormatter = NumberFormat.currency(
-      symbol: '₹',
-      decimalDigits: 0,
-    );
+    final currencyFormatter = CurrencyFormatter.currency(decimalDigits: 0);
     final dateFormatter = DateFormat('dd MMM yyyy');
-    final daysToMaturity = fd.getDaysToMaturity();
 
     return GestureDetector(
       onTap: () async {
@@ -505,29 +588,39 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
         }
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              colorScheme.surfaceContainerHighest,
-              colorScheme.surfaceContainerHigh,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          color: colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _getStatusColor(fd.status, theme).withValues(alpha: 0.2),
+            width: 1.5,
           ),
-          borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.08),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+              color: colorScheme.shadow.withValues(alpha: 0.1),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+              spreadRadius: 0,
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              colors: [
+                colorScheme.surfaceContainerHighest,
+                colorScheme.surfaceContainerHigh,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -621,6 +714,27 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
                     ],
                   ),
                 ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Maturity',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        currencyFormatter.format(fd.maturityAmount),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -629,45 +743,65 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Maturity Date',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurface.withValues(alpha: 0.6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Maturity Date',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        dateFormatter.format(fd.maturityDate),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Enhanced Maturity Indicator Badge
+                if (fd.status == 'active')
+                  MaturityIndicatorBadge(
+                    fd: fd,
+                    colorScheme: colorScheme,
+                  ),
+              ],
+            ),
+            if (fd.status == 'active') ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: colorScheme.onPrimaryContainer,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      dateFormatter.format(fd.maturityDate),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Expected Returns: ${currencyFormatter.format(fd.getExpectedReturns())}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                if (daysToMaturity > 0 && fd.status == 'active')
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.tertiaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '$daysToMaturity days left',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onTertiaryContainer,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+              ),
+            ],
           ],
+        ),
         ),
       ),
     );
@@ -819,6 +953,49 @@ class _FDDashboardScreenState extends State<FDDashboardScreen>
           size: 32,
         ),
       ),
+    );
+  }
+
+  Widget _buildChartsSection(ThemeData theme, ColorScheme colorScheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Analytics',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            IconButton(
+              icon: Icon(
+                _showCharts ? Icons.expand_less : Icons.expand_more,
+                color: colorScheme.onSurface,
+              ),
+              onPressed: () {
+                setState(() {
+                  _showCharts = !_showCharts;
+                });
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_showCharts) ...[
+          FDMaturityTrendChart(
+            fixedDeposits: _fdList,
+            colorScheme: colorScheme,
+          ),
+          const SizedBox(height: 16),
+          FDInterestGrowthChart(
+            fixedDeposits: _fdList,
+            colorScheme: colorScheme,
+          ),
+        ],
+      ],
     );
   }
 

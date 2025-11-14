@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../data/services/rd_api_service.dart';
 import '../domain/models/rd_model.dart';
+import '../../../shared/widgets/custom_buttons.dart';
 import '../../../shared/widgets/documents_section_widget.dart';
 import '../../../shared/models/document_model_extensions.dart';
 import 'create_rd_screen.dart';
@@ -228,10 +230,7 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
 
   Widget _buildContent(ThemeData theme, ColorScheme colorScheme) {
     final rd = _rdDetails!;
-    final currencyFormatter = NumberFormat.currency(
-      symbol: '₹',
-      decimalDigits: 0,
-    );
+    final currencyFormatter = CurrencyFormatter.currency(decimalDigits: 0);
     final dateFormatter = DateFormat('dd MMM yyyy');
 
     return SingleChildScrollView(
@@ -240,11 +239,24 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 20,
         children: [
+          // Header Card - Enhanced
           FadeTransition(
             opacity: _animationController,
             child: _buildHeaderCard(rd, theme, colorScheme, currencyFormatter),
           ),
 
+          // Quick Stats Cards
+          FadeTransition(
+            opacity: Tween<double>(begin: 0, end: 1).animate(
+              CurvedAnimation(
+                parent: _animationController,
+                curve: const Interval(0.1, 1.0, curve: Curves.easeOut),
+              ),
+            ),
+            child: _buildQuickStats(rd, theme, colorScheme, currencyFormatter),
+          ),
+
+          // Bank Details
           FadeTransition(
             opacity: Tween<double>(begin: 0, end: 1).animate(
               CurvedAnimation(
@@ -399,7 +411,7 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
                 ),
                 _buildDetailRow(
                   'Maturity Amount',
-                  currencyFormatter.format(rd.maturityAmount),
+                  currencyFormatter.format(rd.getEffectiveMaturityAmount()),
                   theme,
                   colorScheme,
                 ),
@@ -408,6 +420,7 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
                   currencyFormatter.format(rd.getExpectedReturns()),
                   theme,
                   colorScheme,
+                  valueColor: Colors.green,
                 ),
               ],
               theme,
@@ -754,15 +767,22 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
     );
   }
 
-  Widget _buildHeaderCard(RDModel rd, ThemeData theme, ColorScheme colorScheme,
-      NumberFormat currencyFormatter) {
+  Widget _buildHeaderCard(
+    RDModel rd,
+    ThemeData theme,
+    ColorScheme colorScheme,
+    NumberFormat currencyFormatter,
+  ) {
+    final daysToMaturity = rd.getDaysToMaturity();
+    final expectedReturns = rd.getExpectedReturns();
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            colorScheme.primaryContainer,
-            colorScheme.secondaryContainer,
+            const Color(0xFF1E3A5F),
+            const Color(0xFF2E5984),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -770,9 +790,10 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF1E3A5F).withValues(alpha: 0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+            spreadRadius: 0,
           ),
         ],
       ),
@@ -789,32 +810,37 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
                     Text(
                       rd.investmentName,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
                         fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       rd.bankName,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                       ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
-                  color: _getStatusColor(rd.status, theme)
-                      .withValues(alpha: 0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Text(
                   rd.status.toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: _getStatusColor(rd.status, theme),
-                    fontWeight: FontWeight.w600,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -824,63 +850,142 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
           Row(
             children: [
               Expanded(
-                child: _buildHeaderStat(
-                  'Maturity Value',
-                  currencyFormatter.format(rd.maturityAmount),
-                  theme,
-                  colorScheme,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Maturity Amount',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      currencyFormatter.format(rd.getEffectiveMaturityAmount()),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Container(
-                width: 1,
-                height: 40,
-                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.2),
-              ),
-              Expanded(
-                child: _buildHeaderStat(
-                  'Paid',
-                  '${rd.paidInstallmentsCount}/${rd.totalInstallments}',
-                  theme,
-                  colorScheme,
+              if (rd.status == 'active')
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Expected Returns',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        currencyFormatter.format(expectedReturns),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.greenAccent,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
+          if (daysToMaturity > 0 && rd.status == 'active') ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.schedule,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Matures in $daysToMaturity days',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildHeaderStat(String label, String value, ThemeData theme,
-      ColorScheme colorScheme) {
-    return Column(
+  Widget _buildQuickStats(
+    RDModel rd,
+    ThemeData theme,
+    ColorScheme colorScheme,
+    NumberFormat currencyFormatter,
+  ) {
+    return Row(
       children: [
-        Text(
-          value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: colorScheme.onPrimaryContainer,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: _buildQuickStatCard(
+            'Installment',
+            currencyFormatter.format(rd.installmentAmount),
+            Icons.account_balance_wallet,
+            colorScheme.primary,
+            theme,
+            colorScheme,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildQuickStatCard(
+            'Interest Rate',
+            '${rd.interestRate}%',
+            Icons.percent,
+            Colors.blue,
+            theme,
+            colorScheme,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildQuickStatCard(
+            'Progress',
+            '${rd.paidInstallmentsCount}/${rd.totalInstallments}',
+            Icons.timeline,
+            Colors.orange,
+            theme,
+            colorScheme,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSectionCard(
-    String title,
+  Widget _buildQuickStatCard(
+    String label,
+    String value,
     IconData icon,
-    List<Widget> children,
+    Color iconColor,
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
     return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
@@ -895,28 +1000,78 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Icon(icon, color: colorScheme.primary, size: 24),
-                const SizedBox(width: 12),
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+          Icon(icon, color: iconColor, size: 24),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionCard(
+    String title,
+    IconData icon,
+    List<Widget> children,
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.shadow.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-              ],
-            ),
+                child: Icon(
+                  icon,
+                  color: colorScheme.onPrimaryContainer,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ],
           ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: children,
-            ),
-          ),
+          const SizedBox(height: 16),
+          ...children,
         ],
       ),
     );
@@ -926,23 +1081,33 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
     String label,
     String value,
     ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
+    ColorScheme colorScheme, {
+    Color? valueColor,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 12.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurface.withValues(alpha: 0.7),
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
             ),
           ),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: valueColor ?? colorScheme.onSurface,
+              ),
+              textAlign: TextAlign.end,
             ),
           ),
         ],
@@ -982,28 +1147,15 @@ class _RDDetailsScreenState extends State<RDDetailsScreen>
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
+            CommonAppButton(
+              type: CommonButtonType.primary,
+              text: 'Retry',
               onPressed: _loadRDDetails,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
             ),
           ],
         ),
       ),
     );
-  }
-
-  Color _getStatusColor(String status, ThemeData theme) {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return Colors.green;
-      case 'matured':
-        return Colors.blue;
-      case 'closed':
-        return Colors.grey;
-      default:
-        return theme.colorScheme.error;
-    }
   }
 }
 
@@ -1177,7 +1329,7 @@ class _EditInstallmentDialogState extends State<_EditInstallmentDialog> {
     final colorScheme = theme.colorScheme;
     final installmentNumber = widget.installment['installmentNumber'] ?? 0;
     final installmentAmount = (widget.installment['amount'] as num?)?.toDouble() ?? 0.0;
-    final currencyFormatter = NumberFormat.currency(symbol: '₹', decimalDigits: 2);
+    final currencyFormatter = CurrencyFormatter.currency(decimalDigits: 2);
     final statusColor = _getStatusColor(_selectedStatus);
 
     return Dialog(

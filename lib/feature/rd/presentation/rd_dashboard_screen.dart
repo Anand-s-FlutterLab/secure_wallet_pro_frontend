@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../data/services/rd_api_service.dart';
 import '../domain/models/rd_model.dart';
 import '../domain/models/rd_summary_model.dart';
 import 'rd_details_screen.dart';
 import 'create_rd_screen.dart';
+import 'widgets/rd_contribution_tracker.dart';
+import 'widgets/rd_future_value_chart.dart';
+import 'widgets/rd_insights_cards.dart';
+import 'widgets/rd_advanced_filters.dart';
 
 class RDDashboardScreen extends StatefulWidget {
   const RDDashboardScreen({super.key});
@@ -33,6 +38,11 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
 
   String _selectedStatus = 'all';
   bool _isFilterChanging = false;
+  
+  // Advanced filters
+  String? _selectedBank;
+  int? _selectedTenure;
+  int? _selectedMaturityMonth;
 
   late AnimationController _animationController;
 
@@ -111,6 +121,9 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
         status: _selectedStatus == 'all' ? null : _selectedStatus,
         limit: _limit,
         offset: _currentOffset,
+        bankName: _selectedBank,
+        tenureMonths: _selectedTenure,
+        maturityMonth: _selectedMaturityMonth,
       );
 
       if (mounted) {
@@ -219,6 +232,10 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
       return _buildErrorState(theme, colorScheme);
     }
 
+    // Extract unique banks and tenures for filters
+    final uniqueBanks = _rdList.map((rd) => rd.bankName).toSet().toList()..sort();
+    final uniqueTenures = _rdList.map((rd) => rd.tenureMonths).toSet().toList()..sort();
+
     return SingleChildScrollView(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
@@ -232,7 +249,51 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
           else if (_summary != null)
             _buildSummaryCards(theme, colorScheme),
 
+          // Insights Cards
+          if (!_isLoadingList && _rdList.isNotEmpty)
+            RDInsightsCards(
+              rds: _rdList,
+              colorScheme: colorScheme,
+            ),
+
+          // Monthly Contribution Tracker
+          if (!_isLoadingList && _rdList.isNotEmpty)
+            RDContributionTracker(
+              rds: _rdList,
+              colorScheme: colorScheme,
+            ),
+
+          // Future Value Projection Chart
+          if (!_isLoadingList && _rdList.isNotEmpty)
+            RDFutureValueChart(
+              rds: _rdList,
+              colorScheme: colorScheme,
+            ),
+
           _buildStatusFilter(theme, colorScheme),
+
+          // Advanced Filters
+          if (!_isLoadingList && _rdList.isNotEmpty)
+            RDAdvancedFilters(
+              availableBanks: uniqueBanks,
+              availableTenures: uniqueTenures,
+              onFiltersChanged: (bank, tenure, maturityMonth) {
+                setState(() {
+                  _selectedBank = bank;
+                  _selectedTenure = tenure;
+                  _selectedMaturityMonth = maturityMonth;
+                  _isFilterChanging = true;
+                });
+                _loadRDList(refresh: true).then((_) {
+                  if (mounted) {
+                    setState(() {
+                      _isFilterChanging = false;
+                    });
+                  }
+                });
+              },
+              colorScheme: colorScheme,
+            ),
 
           if (_isFilterChanging)
             _buildFilterLoadingState(colorScheme)
@@ -272,10 +333,7 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
 
   Widget _buildSummaryCards(ThemeData theme, ColorScheme colorScheme) {
     final summary = _summary!;
-    final currencyFormatter = NumberFormat.currency(
-      symbol: '₹',
-      decimalDigits: 0,
-    );
+    final currencyFormatter = CurrencyFormatter.currency(decimalDigits: 0);
 
     return Column(
       spacing: 12,
@@ -478,13 +536,11 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
   }
 
   Widget _buildRDCard(RDModel rd, ThemeData theme, ColorScheme colorScheme) {
-    final currencyFormatter = NumberFormat.currency(
-      symbol: '₹',
-      decimalDigits: 0,
-    );
+    final currencyFormatter = CurrencyFormatter.currency(decimalDigits: 0);
     final dateFormatter = DateFormat('dd MMM yyyy');
     final completionPercentage = rd.getCompletionPercentage();
     final pendingInstallments = rd.getPendingInstallments();
+    final isActive = rd.status == 'active';
 
     return GestureDetector(
       onTap: () async {
@@ -503,14 +559,25 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              colorScheme.surfaceContainerHighest,
-              colorScheme.surfaceContainerHigh,
-            ],
+            colors: isActive
+                ? [
+                    colorScheme.surfaceContainerHighest,
+                    colorScheme.surfaceContainerHigh,
+                  ]
+                : [
+                    colorScheme.surfaceContainerHigh,
+                    colorScheme.surfaceContainerHighest,
+                  ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(16),
+          border: isActive
+              ? Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.2),
+                  width: 1,
+                )
+              : null,
           boxShadow: [
             BoxShadow(
               color: colorScheme.shadow.withValues(alpha: 0.08),
@@ -641,11 +708,19 @@ class _RDDashboardScreenState extends State<RDDashboardScreen>
                   ],
                 ),
                 const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: completionPercentage / 100,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
-                  borderRadius: BorderRadius.circular(4),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: completionPercentage / 100),
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.easeOut,
+                  builder: (context, value, child) {
+                    return LinearProgressIndicator(
+                      value: value,
+                      backgroundColor: colorScheme.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                      borderRadius: BorderRadius.circular(4),
+                      minHeight: 8,
+                    );
+                  },
                 ),
               ],
             ),

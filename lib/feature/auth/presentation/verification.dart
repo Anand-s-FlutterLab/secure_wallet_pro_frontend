@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -84,29 +85,49 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
         throw Exception('No user ID found after 2FA verification');
       }
       
-      String? secretKey;
-      
+      // Check if server returned HMAC secret (first device auto-registration)
       final data = response['data'] as Map<String, dynamic>?;
       if (data != null && data.containsKey('hmacSecret') && data['hmacSecret'] != null) {
-        secretKey = data['hmacSecret'] as String;
+        // Server generated and returned HMAC secret (first device)
+        final secretKey = data['hmacSecret'] as String;
         await _securityManager.storeSecretKey(userId, deviceId, secretKey);
       } else {
-        secretKey = await _securityManager.getSecretKey(userId, deviceId);
+        // Not first device - check if we already have a secret stored locally
+        final existingSecret = await _securityManager.getSecretKey(userId, deviceId);
         
-        if (secretKey == null) {
-          final newSecretKey = await _securityManager.generateSecretKey();
-          await _securityManager.storeSecretKey(userId, deviceId, newSecretKey);
-          secretKey = newSecretKey;
-          
+        if (existingSecret == null) {
+          // No local secret - need to request from server
+          // This can happen if:
+          // 1. Device was registered on another device first
+          // 2. Local storage was cleared
+          // Request HMAC secret from server
           try {
-            await _authApiService.registerHmacSecret(
+            final hmacResponse = await _authApiService.registerHmacSecret(
               userId: userId,
               deviceId: deviceId,
-              encryptedSecret: newSecretKey,
+              deviceInfo: deviceInfo,
             );
+            
+            final hmacData = hmacResponse['data'] as Map<String, dynamic>?;
+            if (hmacData != null && hmacData.containsKey('hmacSecret')) {
+              final serverSecret = hmacData['hmacSecret'] as String;
+              await _securityManager.storeSecretKey(userId, deviceId, serverSecret);
+            } else {
+              throw Exception('Server did not return HMAC secret');
+            }
           } catch (e) {
+            // Log error but don't block login - user can re-register later
+            debugPrint('Failed to register HMAC secret: $e');
+            // Track error
+            analytics.logEventSafely(
+              name: 'hmac_registration_failed',
+              parameters: {
+                AnalyticsConstants.paramErrorMessage: e.toString(),
+              },
+            );
           }
         }
+        // If existingSecret exists, we're good - user has already registered this device
       }
       
       // Track successful 2FA verification

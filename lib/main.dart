@@ -27,6 +27,6 @@ void main() async {
       statusBarIconBrightness: Brightness.dark,
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
-  );
+  ); 
   runApp(const ProviderScope(child: SecureWalletProApp()));
 }

@@ -188,7 +188,20 @@ class RDModel {
   }
 
   double getExpectedReturns() {
-    return maturityAmount - totalAmountPaid;
+    // Expected returns = Total interest earned = Maturity amount - Total principal invested
+    // Use calculatedMaturityAmount if available (more accurate), otherwise use maturityAmount
+    final effectiveMaturityAmount = calculatedMaturityAmount > 0 
+        ? calculatedMaturityAmount 
+        : maturityAmount;
+    final totalPrincipalInvested = totalInstallments * installmentAmount;
+    return effectiveMaturityAmount - totalPrincipalInvested;
+  }
+  
+  /// Get the effective maturity amount (prefers calculated over user-provided)
+  double getEffectiveMaturityAmount() {
+    return calculatedMaturityAmount > 0 
+        ? calculatedMaturityAmount 
+        : maturityAmount;
   }
 
   String getStatusColor() {

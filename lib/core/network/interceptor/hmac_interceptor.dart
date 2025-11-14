@@ -4,7 +4,6 @@ import '../../services/hmac_signature_generator.dart';
 import '../../services/device_id_service.dart';
 import '../../../feature/auth/data/services/firebase_auth_service.dart';
 import '../../services/crashlytics_service.dart';
-import 'package:flutter/foundation.dart';
 
 class HMACInterceptor extends Interceptor {
   final SecurityManager _securityManager = SecurityManager.instance;
