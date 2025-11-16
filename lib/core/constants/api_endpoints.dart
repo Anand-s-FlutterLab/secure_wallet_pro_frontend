@@ -55,6 +55,14 @@ class ApiEndpoints {
   static const String jewelryPrices = '/jewelry/prices';
   static const String jewelryCalculate = '/jewelry/calculate';
   
+  // Donation endpoints
+  static const String donationBase = '/donations';
+  static const String donationSummary = '/donations/summary';
+  static const String donationSalarySettings = '/donations/salary-settings';
+  static const String donationSalarySettingsHistory = '/donations/salary-settings/history';
+  static const String donationMonthlyContributions = '/donations/monthly-contributions';
+  static const String donationGenerateContributions = '/donations/generate-contributions';
+  
   // File/Document endpoints
   static const String filesBase = '/files';
   
@@ -268,4 +276,115 @@ class ApiEndpoints {
   static String jewelryAllPrices({String unit = 'gram', String currency = 'INR'}) => 
       '/jewelry/prices?unit=$unit&currency=$currency';
   static String jewelryPurityOptions(String metalType) => '/jewelry/purity-options/$metalType';
+  
+  // Jewelry Items endpoints
+  static const String jewelryItems = '/jewelry/items';
+  static String jewelryItemById(String id) => '/jewelry/items/$id';
+  static String jewelryItemValuation(String id) => '/jewelry/items/$id/update-valuation';
+  static String jewelryItemDocuments(String id) => '/jewelry/items/$id/documents';
+  static const String jewelryItemsSummary = '/jewelry/items/summary';
+  
+  // Bank Account endpoints
+  static const String bankAccountsBase = '/bank-accounts';
+  static const String bankAccountsSummary = '/bank-accounts/summary';
+  static String bankAccountById(String id) => '/bank-accounts/$id';
+  static String bankAccountsList({
+    String? bankName,
+    String? accountType,
+    bool? isActive,
+    int? limit,
+    int? offset,
+    String? sortBy,
+    String? sortOrder,
+  }) {
+    final queryParams = <String, dynamic>{};
+    if (bankName != null) queryParams['bankName'] = bankName;
+    if (accountType != null) queryParams['accountType'] = accountType;
+    if (isActive != null) queryParams['isActive'] = isActive;
+    if (limit != null) queryParams['limit'] = limit;
+    if (offset != null) queryParams['offset'] = offset;
+    if (sortBy != null) queryParams['sortBy'] = sortBy;
+    if (sortOrder != null) queryParams['sortOrder'] = sortOrder;
+    
+    if (queryParams.isEmpty) return bankAccountsBase;
+    
+    final query = queryParams.entries
+        .map((e) => '${e.key}=${e.value}')
+        .join('&');
+    return '$bankAccountsBase?$query';
+  }
+  
+  // Credit Card endpoints
+  static const String creditCardsBase = '/credit-cards';
+  static const String creditCardsSummary = '/credit-cards/summary';
+  static String creditCardById(String id) => '/credit-cards/$id';
+  static String creditCardsList({
+    String? bankName,
+    String? cardType,
+    String? cardNetwork,
+    bool? isActive,
+    int? limit,
+    int? offset,
+    String? sortBy,
+    String? sortOrder,
+  }) {
+    final queryParams = <String, dynamic>{};
+    if (bankName != null) queryParams['bankName'] = bankName;
+    if (cardType != null) queryParams['cardType'] = cardType;
+    if (cardNetwork != null) queryParams['cardNetwork'] = cardNetwork;
+    if (isActive != null) queryParams['isActive'] = isActive;
+    if (limit != null) queryParams['limit'] = limit;
+    if (offset != null) queryParams['offset'] = offset;
+    if (sortBy != null) queryParams['sortBy'] = sortBy;
+    if (sortOrder != null) queryParams['sortOrder'] = sortOrder;
+    
+    if (queryParams.isEmpty) return creditCardsBase;
+    
+    final query = queryParams.entries
+        .map((e) => '${e.key}=${e.value}')
+        .join('&');
+    return '$creditCardsBase?$query';
+  }
+  
+  // Helper methods for Donation endpoints
+  static String donationById(String id) => '/donations/$id';
+  static String donationDocuments(String id) => '/donations/$id/documents';
+  static String donationList({
+    int? limit,
+    int? offset,
+    String? startDate,
+    String? endDate,
+    String? donationType,
+  }) {
+    final queryParams = <String, dynamic>{};
+    if (limit != null) queryParams['limit'] = limit;
+    if (offset != null) queryParams['offset'] = offset;
+    if (startDate != null) queryParams['startDate'] = startDate;
+    if (endDate != null) queryParams['endDate'] = endDate;
+    if (donationType != null) queryParams['donationType'] = donationType;
+    
+    if (queryParams.isEmpty) return donationBase;
+    
+    final query = queryParams.entries
+        .map((e) => '${e.key}=${e.value}')
+        .join('&');
+    return '$donationBase?$query';
+  }
+  static String monthlyContributionsList({
+    String? startDate,
+    String? endDate,
+    bool? includeContributed,
+  }) {
+    final queryParams = <String, dynamic>{};
+    if (startDate != null) queryParams['startDate'] = startDate;
+    if (endDate != null) queryParams['endDate'] = endDate;
+    if (includeContributed != null) queryParams['includeContributed'] = includeContributed;
+    
+    if (queryParams.isEmpty) return donationMonthlyContributions;
+    
+    final query = queryParams.entries
+        .map((e) => '${e.key}=${e.value}')
+        .join('&');
+    return '$donationMonthlyContributions?$query';
+  }
 }

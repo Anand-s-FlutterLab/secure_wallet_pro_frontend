@@ -875,9 +875,21 @@ Widget _buildInvestmentContainerWithInvestment(
             ),
           );
         }
-        // Navigate to Jewelry Valuation if Jewelry is tapped
+        // Navigate to Jewelry Dashboard if Jewelry is tapped
         else if (title == 'Jewelry') {
-          context.push(RouteNames.jewelryValuation);
+          context.push(RouteNames.jewelryDashboard);
+        }
+        // Navigate to Donation Dashboard if Donations is tapped
+        else if (title == 'Donations') {
+          context.push(RouteNames.donationDashboard);
+        }
+        // Navigate to Bank Accounts Dashboard if Bank Accounts is tapped
+        else if (title == 'Bank Accounts') {
+          context.push(RouteNames.bankAccountDashboard);
+        }
+        // Navigate to Credit Cards Dashboard if Cards is tapped
+        else if (title == 'Cards') {
+          context.push(RouteNames.creditCardDashboard);
         }
       },
       child: Container(
