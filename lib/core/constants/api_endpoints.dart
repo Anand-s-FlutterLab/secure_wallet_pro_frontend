@@ -6,6 +6,9 @@ class ApiEndpoints {
   static const String verifyOtp = '/auth/verify-otp';
   static const String verify2FA = '/auth/verify-2fa';
   static const String registerHmacSecret = '/auth/register-hmac-secret';
+
+  // Analytics endpoints
+  static const String dashboardAnalytics = '/analytics/dashboard';
   
   // FD endpoints
   static const String fdBase = '/fd';

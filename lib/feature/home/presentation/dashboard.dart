@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/charts/common_pie_chart.dart';
 import '../../fd/presentation/fd_dashboard_screen.dart';
 import '../../rd/presentation/rd_dashboard_screen.dart';
@@ -8,6 +9,8 @@ import '../../stock/presentation/stock_dashboard_screen.dart';
 import '../../ppf/presentation/ppf_dashboard_screen.dart';
 import '../../crypto/presentation/crypto_dashboard_screen.dart';
 import '../../../route/route_names.dart';
+import '../data/services/dashboard_api_service.dart';
+import '../domain/models/dashboard_analytics_model.dart';
 import 'dart:math' as math;
 
 class DashboardScreen extends StatefulWidget {
@@ -33,12 +36,21 @@ class _DashboardScreenState extends State<DashboardScreen>
   
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
-  
-  final dummyData = [
-    PieData(value: 40, label: "Stocks", color: Colors.blue),
-    PieData(value: 30, label: "Mutual Funds", color: Colors.green),
-    PieData(value: 15, label: "Fixed Deposits", color: Colors.orange),
-    PieData(value: 15, label: "Gold", color: Colors.amber),
+
+  late final DashboardApiService _dashboardApiService;
+  DashboardAnalyticsModel? _dashboardAnalytics;
+  bool _isDashboardAnalyticsLoading = false;
+  String? _dashboardAnalyticsError;
+
+  final List<Color> _categoryPalette = const [
+    Color(0xFF4A90E2),
+    Color(0xFF7ED321),
+    Color(0xFFFFA726),
+    Color(0xFFFF6F61),
+    Color(0xFFAB47BC),
+    Color(0xFF26A69A),
+    Color(0xFFEF5350),
+    Color(0xFF5C6BC0),
   ];
 
   bool showChart = false;
@@ -47,6 +59,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
+    _dashboardApiService = DashboardApiService();
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
@@ -55,12 +68,39 @@ class _DashboardScreenState extends State<DashboardScreen>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeIn),
     );
     _fadeController.forward();
+    _fetchDashboardAnalytics();
   }
   
   @override
   void dispose() {
     _fadeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchDashboardAnalytics() async {
+    setState(() {
+      if (_dashboardAnalytics == null) {
+        _isDashboardAnalyticsLoading = true;
+      }
+      _dashboardAnalyticsError = null;
+    });
+    try {
+      final analytics = await _dashboardApiService.getDashboardAnalytics();
+      if (!mounted) return;
+      setState(() {
+        _dashboardAnalytics = analytics;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _dashboardAnalyticsError = error.toString();
+      });
+    } finally {
+      if (!mounted) return;
+      setState(() {
+        _isDashboardAnalyticsLoading = false;
+      });
+    }
   }
 
   String _getGreeting() {
@@ -146,6 +186,15 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     // Quick Actions with Modern Design
                     _buildModernQuickActions(theme, colorScheme, screenWidth),
+
+                    // Money by Category Section
+                    _buildSectionHeader(
+                      "Money by Category",
+                      Icons.pie_chart_outline,
+                      theme,
+                      colorScheme,
+                    ),
+                    _buildMoneyByCategorySection(theme, colorScheme, context),
                     
                     // Investments Section
                     _buildSectionHeader(
@@ -365,6 +414,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   
   // Premium portfolio card with advanced design
   Widget _buildPremiumPortfolioCard(ThemeData theme, ColorScheme colorScheme) {
+    final chartData = _buildMoneyCategoryPieData();
+    final isChartLoading = _isDashboardAnalyticsLoading && chartData.isEmpty;
+
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -501,10 +553,33 @@ class _DashboardScreenState extends State<DashboardScreen>
                           duration: _kAnimDuration,
                           switchInCurve: _kCurve,
                           switchOutCurve: _kCurve,
-                          child: CustomPieChart(
-                            key: ValueKey<bool>(showChart),
-                            data: dummyData,
-                          ),
+                          child: isChartLoading
+                              ? Center(
+                                  child: CircularProgressIndicator(
+                                    color: colorScheme.onPrimaryContainer,
+                                  ),
+                                )
+                              : chartData.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        "No allocation data yet",
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                          color: colorScheme.onPrimaryContainer
+                                              .withValues(alpha: 0.7),
+                                        ),
+                                      ),
+                                    )
+                                  : CustomPieChart(
+                                      key: ValueKey<String>(
+                                        chartData
+                                            .map(
+                                              (e) =>
+                                                  "${e.label}-${e.value.toStringAsFixed(1)}",
+                                            )
+                                            .join("|"),
+                                      ),
+                                      data: chartData,
+                                    ),
                         ),
                       ),
                     )
@@ -715,6 +790,235 @@ class _DashboardScreenState extends State<DashboardScreen>
           ],
         ),
       ),
+    );
+  }
+
+  List<PieData> _buildMoneyCategoryPieData() {
+    final categories = _dashboardAnalytics?.moneyByCategory ?? [];
+    if (categories.isEmpty) return [];
+
+    return List<PieData>.generate(
+      categories.length,
+      (index) {
+        final category = categories[index];
+        final color = _categoryPalette[index % _categoryPalette.length];
+        return PieData(
+          value: category.allocationPercent,
+          label: category.categoryName,
+          color: color,
+        );
+      },
+    );
+  }
+
+  Widget _buildMoneyByCategorySection(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    BuildContext context,
+  ) {
+    final categories = _dashboardAnalytics?.moneyByCategory ?? [];
+    final isInitialLoading = _isDashboardAnalyticsLoading && categories.isEmpty;
+    final hasError = _dashboardAnalyticsError != null;
+
+    BoxDecoration decoration = BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          colorScheme.surfaceContainerHighest,
+          colorScheme.surfaceContainerHigh,
+        ],
+      ),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(
+        color: colorScheme.primary.withValues(alpha: 0.15),
+        width: 1.2,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: colorScheme.primary.withValues(alpha: 0.08),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    );
+
+    Widget buildLegend() {
+      final screenWidth = MediaQuery.of(context).size.width;
+      final legendWidth = screenWidth < _mobileBreakpoint
+          ? math.max(screenWidth - 56, 160.0)
+          : screenWidth < _tabletBreakpoint
+              ? math.max((screenWidth / 2) - 40, 180.0)
+              : 220.0;
+
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: List.generate(categories.length, (index) {
+          final category = categories[index];
+          final color = _categoryPalette[index % _categoryPalette.length];
+          return Container(
+            width: legendWidth,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              color: colorScheme.surface.withValues(alpha: 0.8),
+              border: Border.all(
+                color: color.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        category.categoryName,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      "${category.allocationPercent.toStringAsFixed(1)}%",
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  CurrencyFormatter.format(category.totalAmount),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+                Text(
+                  "${category.investmentsCount} holdings",
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      );
+    }
+
+    Widget buildStateContent() {
+      if (isInitialLoading) {
+        return SizedBox(
+          height: 200,
+          child: Center(
+            child: CircularProgressIndicator(
+              color: colorScheme.primary,
+            ),
+          ),
+        );
+      }
+
+      if (categories.isEmpty) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Icon(
+              Icons.pie_chart_outline,
+              color: colorScheme.onSurface.withValues(alpha: 0.5),
+              size: 40,
+            ),
+            Text(
+              "No investment data yet",
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            Text(
+              "Add your investments to view allocation insights by category.",
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+            if (hasError)
+              Text(
+                "We couldn’t refresh the data. Please try again.",
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.error,
+                ),
+              ),
+            TextButton.icon(
+              onPressed: _fetchDashboardAnalytics,
+              icon: const Icon(Icons.refresh),
+              label: const Text("Refresh data"),
+            ),
+          ],
+        );
+      }
+
+      final pieData = _buildMoneyCategoryPieData();
+      return Column(
+        spacing: 16,
+        children: [
+          SizedBox(
+            height: 240,
+            child: pieData.isEmpty
+                ? Center(
+                    child: Text(
+                      "Allocation data unavailable",
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  )
+                : CustomPieChart(
+                    data: pieData,
+                    radius: 90,
+                    centerSpaceRadius: 50,
+                  ),
+          ),
+          buildLegend(),
+          if (hasError)
+            Align(
+              alignment: Alignment.center,
+              child: TextButton.icon(
+                onPressed: _fetchDashboardAnalytics,
+                icon: Icon(
+                  Icons.error_outline,
+                  color: colorScheme.error,
+                ),
+                label: Text(
+                  "Some data may be outdated. Tap to refresh.",
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: decoration,
+      child: buildStateContent(),
     );
   }
 

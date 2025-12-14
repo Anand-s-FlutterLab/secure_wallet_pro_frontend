@@ -46,22 +46,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _handleLogin() async {
-    if (kDebugMode) {
-      try {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
+    // if (kDebugMode) {
+    //   try {
+    //     await FirebaseAuth.instance.signInWithEmailAndPassword(
+    //       email: _emailController.text,
+    //       password: _passwordController.text,
+    //     );
         
-        final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-        log('Debug login successful, token: ${token?.substring(0, 20)}...');
+    //     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    //     log('Debug login successful, token: ${token?.substring(0, 20)}...');
         
-        context.goNamed(RouteNames.dashboard);
-      } catch (e) {
-        _showErrorSnackBar('Debug login failed: $e');
-      }
-      return;
-    }
+    //     context.goNamed(RouteNames.dashboard);
+    //   } catch (e) {
+    //     _showErrorSnackBar('Debug login failed: $e');
+    //   }
+    //   return;
+    // }
     if (_loginFormKey.currentState!.validate()) {
       await ref
           .read(loginNotifierProvider.notifier)
